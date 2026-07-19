@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 의존도 테스트 (SADI)</title>
+<style>
+  :root{
+    --bg:#0f1115;
+    --panel:#171a21;
+    --panel2:#1e222b;
+    --accent:#6ea8fe;
+    --accent2:#8b7bff;
+    --good:#4cd97b;
+    --mid:#f4c542;
+    --bad:#ff6b6b;
+    --text:#eef1f6;
+    --sub:#9aa3b2;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+    background:linear-gradient(160deg,#0f1115,#1a1d26);
+    color:var(--text);
+    padding:32px 16px;
+    display:flex;
+    justify-content:center;
+  }
+  .wrap{
+    width:100%;
+    max-width:640px;
+  }
+  h1{
+    font-size:22px;
+    margin:0 0 4px;
+    letter-spacing:-0.3px;
+  }
+  .subtitle{
+    color:var(--sub);
+    font-size:13.5px;
+    margin-bottom:24px;
+    line-height:1.5;
+  }
+  .card{
+    background:var(--panel);
+    border:1px solid #262b36;
+    border-radius:16px;
+    padding:22px 20px;
+    margin-bottom:16px;
+  }
+  .card h2{
+    font-size:15px;
+    margin:0 0 4px;
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .card .desc{
+    color:var(--sub);
+    font-size:12.5px;
+    margin-bottom:16px;
+    line-height:1.5;
+  }
+  .badge{
+    font-size:11px;
+    background:var(--panel2);
+    color:var(--accent);
+    padding:2px 8px;
+    border-radius:20px;
+    border:1px solid #2c3140;
+  }
+  .domains{
+    display:grid;
+    grid-template-columns:repeat(2,1fr);
+    gap:8px;
+  }
+  .domain-item{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    background:var(--panel2);
+    border:1px solid #2a2f3a;
+    border-radius:10px;
+    padding:10px 12px;
+    cursor:pointer;
+    transition:all .15s ease;
+    font-size:13.5px;
+    user-select:none;
+  }
+  .domain-item:hover{border-color:var(--accent);}
+  .domain-item.checked{
+    background:rgba(110,168,254,0.12);
+    border-color:var(--accent);
+  }
+  .domain-item input{accent-color:var(--accent);width:16px;height:16px;}
+  .slider-row{margin-bottom:6px;}
+  .slider-label{
+    display:flex;
+    justify-content:space-between;
+    font-size:13.5px;
+    margin-bottom:10px;
+  }
+  .slider-label .val{
+    color:var(--accent);
+    font-weight:600;
+  }
+  input[type=range]{
+    width:100%;
+    accent-color:var(--accent);
+    height:4px;
+  }
+  .scale-labels{
+    display:flex;
+    justify-content:space-between;
+    font-size:11px;
+    color:var(--sub);
+    margin-top:4px;
+  }
+  button.calc{
+    width:100%;
+    padding:14px;
+    border:none;
+    border-radius:12px;
+    background:linear-gradient(90deg,var(--accent),var(--accent2));
+    color:#fff;
+    font-size:15px;
+    font-weight:700;
+    cursor:pointer;
+    letter-spacing:-0.2px;
+  }
+  button.calc:active{transform:scale(0.99);}
+
+  .result{display:none;}
+  .result.show{display:block;}
+
+  .score-circle{
+    width:150px;height:150px;
+    margin:8px auto 6px;
+    position:relative;
+  }
+  .score-circle svg{transform:rotate(-90deg);}
+  .score-num{
+    position:absolute;
+    inset:0;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+  }
+  .score-num .n{font-size:34px;font-weight:800;letter-spacing:-1px;}
+  .score-num .u{font-size:11px;color:var(--sub);margin-top:-2px;}
+
+  .level-tag{
+    text-align:center;
+    font-size:16px;
+    font-weight:700;
+    margin:6px 0 2px;
+  }
+  .level-desc{
+    text-align:center;
+    font-size:13px;
+    color:var(--sub);
+    margin-bottom:20px;
+    line-height:1.5;
+    padding:0 8px;
+  }
+
+  .breakdown{
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+    margin-top:8px;
+  }
+  .bd-row{
+    display:flex;
+    align-items:center;
+    gap:10px;
+  }
+  .bd-label{
+    width:120px;
+    font-size:12.5px;
+    color:var(--sub);
+    flex-shrink:0;
+  }
+  .bd-bar-bg{
+    flex:1;
+    height:8px;
+    background:#262b36;
+    border-radius:6px;
+    overflow:hidden;
+  }
+  .bd-bar{
+    height:100%;
+    border-radius:6px;
+  }
+  .bd-val{
+    width:40px;
+    text-align:right;
+    font-size:12.5px;
+    font-weight:600;
+    flex-shrink:0;
+  }
+
+  .formula-box{
+    margin-top:18px;
+    background:var(--panel2);
+    border:1px solid #2a2f3a;
+    border-radius:10px;
+    padding:12px 14px;
+    font-size:12px;
+    color:var(--sub);
+    line-height:1.7;
+  }
+  .formula-box b{color:var(--text);}
+
+  .footer-note{
+    text-align:center;
+    font-size:11.5px;
+    color:#5c6474;
+    margin-top:18px;
+    line-height:1.6;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🧭 AI 의존도 자가진단 (SADI)</h1>
+  <div class="subtitle">Self-reported AI Dependency Index · A(사용 영역 폭) · B(사용 기간) · C(검증 미실행률) 세 가지 지표로 나의 AI 의존도를 계산합니다.</div>
+
+  <!-- A: 사용 영역 -->
+  <div class="card">
+    <h2>1. 어떤 영역에서 AI를 사용하나요? <span class="badge" id="nCountBadge">0개 선택</span></h2>
+    <div class="desc">평소 AI에게 맡기는 영역을 모두 선택하세요. (A값 산출용, 선택 개수가 많을수록 사용 영역의 폭이 넓다는 뜻입니다)</div>
+    <div class="domains" id="domainList">
+      <label class="domain-item"><input type="checkbox" value="글쓰기"><span>✍️ 글쓰기</span></label>
+      <label class="domain-item"><input type="checkbox" value="수학"><span>➗ 수학</span></label>
+      <label class="domain-item"><input type="checkbox" value="번역"><span>🌐 번역</span></label>
+      <label class="domain-item"><input type="checkbox" value="검색"><span>🔍 검색</span></label>
+      <label class="domain-item"><input type="checkbox" value="코딩"><span>💻 코딩</span></label>
+      <label class="domain-item"><input type="checkbox" value="요약"><span>📄 요약</span></label>
+      <label class="domain-item"><input type="checkbox" value="정리"><span>🗂 정리</span></label>
+      <label class="domain-item"><input type="checkbox" value="의사결정"><span>🧩 의사결정</span></label>
+      <label class="domain-item"><input type="checkbox" value="정서"><span>💬 정서</span></label>
+      <label class="domain-item"><input type="checkbox" value="기타"><span>➕ 기타</span></label>
+    </div>
+  </div>
+
+  <!-- B: 사용 기간 -->
+  <div class="card">
+    <h2>2. 정기적으로 AI를 사용한 개월 수 (T)</h2>
+    <div class="desc">꾸준히, 정기적으로 AI를 사용해온 기간입니다. (B값 산출용)</div>
+    <div class="slider-row">
+      <div class="slider-label"><span>사용 기간</span><span class="val"><span id="tVal">6</span>개월</span></div>
+      <input type="range" id="tSlider" min="0" max="24" value="6" step="1">
+      <div class="scale-labels"><span>0개월</span><span>24개월+</span></div>
+    </div>
+  </div>
+
+  <!-- C: 검증률 -->
+  <div class="card">
+    <h2>3. AI 답변을 검증·수정하는 비율 (V)</h2>
+    <div class="desc">AI가 준 답을 그대로 쓰지 않고, 직접 비판적으로 확인하거나 고치는 비율입니다. (C = 1 − V 산출용)</div>
+    <div class="slider-row">
+      <div class="slider-label"><span>검증·수정 비율</span><span class="val"><span id="vVal">50</span>%</span></div>
+      <input type="range" id="vSlider" min="0" max="100" value="50" step="5">
+      <div class="scale-labels"><span>전혀 검증 안 함</span><span>항상 검증함</span></div>
+    </div>
+  </div>
+
+  <button class="calc" onclick="calcSADI()">SADI 계산하기</button>
+
+  <div class="card result" id="resultCard">
+    <div class="score-circle">
+      <svg width="150" height="150" viewBox="0 0 150 150">
+        <circle cx="75" cy="75" r="66" stroke="#262b36" stroke-width="12" fill="none"/>
+        <circle id="scoreArc" cx="75" cy="75" r="66" stroke="var(--accent)" stroke-width="12" fill="none"
+          stroke-linecap="round" stroke-dasharray="414.7" stroke-dashoffset="414.7"/>
+      </svg>
+      <div class="score-num">
+        <div class="n" id="scoreNum">0</div>
+        <div class="u">/ 100</div>
+      </div>
+    </div>
+    <div class="level-tag" id="levelTag">-</div>
+    <div class="level-desc" id="levelDesc">-</div>
+
+    <div class="breakdown">
+      <div class="bd-row">
+        <div class="bd-label">A · 사용 영역 폭</div>
+        <div class="bd-bar-bg"><div class="bd-bar" id="barA" style="width:0%;background:var(--accent);"></div></div>
+        <div class="bd-val" id="valA">0.00</div>
+      </div>
+      <div class="bd-row">
+        <div class="bd-label">B · 사용 기간</div>
+        <div class="bd-bar-bg"><div class="bd-bar" id="barB" style="width:0%;background:var(--accent2);"></div></div>
+        <div class="bd-val" id="valB">0.00</div>
+      </div>
+      <div class="bd-row">
+        <div class="bd-label">C · 검증 미실행률</div>
+        <div class="bd-bar-bg"><div class="bd-bar" id="barC" style="width:0%;background:var(--bad);"></div></div>
+        <div class="bd-val" id="valC">0.00</div>
+      </div>
+    </div>
+
+    <div class="formula-box">
+      <b>SADI = 100 × (0.3A + 0.4B + 0.3C)</b><br>
+      A = log(N+1)/log(11) &nbsp;|&nbsp; B = 1 − (1/2)^(T/8) &nbsp;|&nbsp; C = 1 − V<br>
+      N = 선택한 사용 영역 수, T = 정기 사용 개월 수, V = 검증·수정 비율
+    </div>
+  </div>
+
+  <div class="footer-note">
+    이 도구는 자기보고식 지표(SADI)를 활용한 참고용 자가진단이며, 임상적 진단 도구가 아닙니다.<br>
+    가중치는 Eurostat(2025) 생성형 AI 사용 조사 자료를 참고해 B에 더 큰 비중을 두었습니다.
+  </div>
+</div>
+
+<script>
+document.querySelectorAll('.domain-item').forEach(item=>{
+  item.addEventListener('click', ()=>{
+    const cb = item.querySelector('input');
+    setTimeout(()=>{
+      item.classList.toggle('checked', cb.checked);
+      updateCount();
+    },0);
+  });
+});
+
+function updateCount(){
+  const n = document.querySelectorAll('.domain-item input:checked').length;
+  document.getElementById('nCountBadge').textContent = n + '개 선택';
+}
+
+const tSlider = document.getElementById('tSlider');
+const vSlider = document.getElementById('vSlider');
+tSlider.addEventListener('input', ()=> document.getElementById('tVal').textContent = tSlider.value);
+vSlider.addEventListener('input', ()=> document.getElementById('vVal').textContent = vSlider.value);
+
+function calcSADI(){
+  const N = document.querySelectorAll('.domain-item input:checked').length;
+  const T = parseFloat(tSlider.value);
+  const V = parseFloat(vSlider.value) / 100;
+
+  const A = Math.log(N+1) / Math.log(11);
+  const B = 1 - Math.pow(0.5, T/8);
+  const C = 1 - V;
+
+  const SADI = 100 * (0.3*A + 0.4*B + 0.3*C);
+  const score = Math.max(0, Math.min(100, SADI));
+
+  const circumference = 2 * Math.PI * 66;
+  const offset = circumference - (score/100)*circumference;
+  const arc = document.getElementById('scoreArc');
+  arc.setAttribute('stroke-dasharray', circumference.toFixed(1));
+  arc.setAttribute('stroke-dashoffset', offset.toFixed(1));
+
+  let color, level, desc;
+  if(score < 35){
+    color = 'var(--good)';
+    level = '🟢 낮은 의존도';
+    desc = 'AI를 도구로서 주도적으로 활용하고 있습니다. 스스로 사고하고 검증하는 습관이 잘 유지되고 있어요.';
+  } else if(score < 65){
+    color = 'var(--mid)';
+    level = '🟡 중간 의존도';
+    desc = 'AI 활용 범위와 빈도가 늘고 있는 단계입니다. 결과를 그대로 받아들이기보다 한 번 더 검증하는 습관을 들이면 좋아요.';
+  } else {
+    color = 'var(--bad)';
+    level = '🔴 높은 의존도';
+    desc = '여러 영역에서 AI에 오래, 자주 의존하고 있고 검증도 적은 편입니다. 스스로 판단하고 확인하는 연습이 필요한 시점이에요.';
+  }
+  arc.setAttribute('stroke', color);
+  document.getElementById('scoreNum').style.color = color;
+
+  document.getElementById('scoreNum').textContent = score.toFixed(1);
+  document.getElementById('levelTag').textContent = level;
+  document.getElementById('levelDesc').textContent = desc;
+
+  document.getElementById('valA').textContent = A.toFixed(2);
+  document.getElementById('valB').textContent = B.toFixed(2);
+  document.getElementById('valC').textContent = C.toFixed(2);
+  document.getElementById('barA').style.width = (A*100).toFixed(1)+'%';
+  document.getElementById('barB').style.width = (B*100).toFixed(1)+'%';
+  document.getElementById('barC').style.width = (C*100).toFixed(1)+'%';
+
+  document.getElementById('resultCard').classList.add('show');
+  document.getElementById('resultCard').scrollIntoView({behavior:'smooth', block:'nearest'});
+}
+</script>
+</body>
+</html>
